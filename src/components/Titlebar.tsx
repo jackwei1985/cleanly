@@ -1,5 +1,6 @@
 import { isDemo } from '../api';
 import { useStore } from '../state';
+import { t } from '../i18n';
 
 /** Draggable window strip. Leaves room for macOS traffic lights or the Windows caption buttons. */
 export function Titlebar() {
@@ -9,12 +10,12 @@ export function Titlebar() {
 
   return (
     <div className={`titlebar ${platform}`}>
-      {isDemo && <span className="tag">Demo data</span>}
+      {isDemo && <span className="tag">{t('demoData')}</span>}
       <div className="grow" />
       {busy && (
         <span className="hint">
           <span className="spinner" />
-          {progress?.phase ?? (cleaning ? 'Cleaning…' : 'Scanning…')}
+          {progress?.phase ?? (cleaning ? t('cleaning') : t('scanning'))}
         </span>
       )}
     </div>

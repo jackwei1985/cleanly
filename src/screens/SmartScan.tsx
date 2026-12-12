@@ -8,6 +8,7 @@ import { CleanButton, Progress } from '../components/ui';
 import { formatBytes, splitBytes, sum, timeAgo } from '../lib/format';
 import { useStore } from '../state';
 import './SmartScan.css';
+import { getLocale, t } from '../i18n';
 
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 const MB = 1024 * 1024;
@@ -125,6 +126,7 @@ function shortBadge(bytes: number): string {
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 
 export default function SmartScan() {
+  const zh = getLocale() === 'zh-CN';
   const {
     go,
     junk,
@@ -204,37 +206,37 @@ export default function SmartScan() {
   let eyebrow: string;
   let dot = '';
   if (cleaning) {
-    eyebrow = phase ? `Cleaning · ${phase}` : 'Cleaning…';
+    eyebrow = phase ? `${t('cleaning')} · ${phase}` : t('cleaning');
     dot = 'busy';
   } else if (scanning) {
-    eyebrow = phase ? `Scanning · ${phase}` : 'Scanning…';
+    eyebrow = phase ? `${t('scanning')} · ${phase}` : t('scanning');
     dot = 'busy';
   } else if (afterClean && cleanedAt !== null) {
-    eyebrow = `${allClear ? 'All clear' : 'Cleaned'} · ${timeAgo(cleanedAt, now)}`;
+    eyebrow = `${allClear ? t('allClear') : t('cleaned')} · ${timeAgo(cleanedAt, now)}`;
   } else if (lastScanAt) {
-    eyebrow = `Scan complete · ${new Date(lastScanAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    eyebrow = `${t('scanComplete')} · ${new Date(lastScanAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   } else {
-    eyebrow = 'Not scanned yet';
+    eyebrow = t('notScanned');
     dot = 'idle';
   }
 
   const busyProgress = (scanning || cleaning) && progress && progress.total > 0 ? progress.done / progress.total : undefined;
 
   let hint: string;
-  if (cleaning) hint = 'Deleting caches and temp files…';
-  else if (scanning) hint = 'Looking for caches and temp files…';
-  else if (armed) hint = 'Caches are deleted for good · press again';
-  else if (itemCount) hint = `${itemCount.toLocaleString('en-US')} items · ${safeIds.length} ${safeIds.length === 1 ? 'group' : 'groups'} · ↵ to clean`;
-  else if (lastScanAt) hint = 'Nothing safe to remove right now';
-  else hint = 'Run a scan to see what can go';
+  if (cleaning) hint = t('cleaning');
+  else if (scanning) hint = t('scanning');
+  else if (armed) hint = t('confirm');
+  else if (itemCount) hint = `${itemCount.toLocaleString()} ${t('items')} · ↵`;
+  else if (lastScanAt) hint = t('nothingToRemove');
+  else hint = t('scanNow');
 
-  let ctaLabel = 'Clean';
-  let ctaSub = reclaimable > 0 ? formatBytes(reclaimable) : 'Nothing to clean';
-  if (cleaning) [ctaLabel, ctaSub] = ['Cleaning', formatBytes(reclaimable)];
-  else if (scanning) [ctaLabel, ctaSub] = ['Scanning', phase ?? 'one moment'];
-  else if (armed) [ctaLabel, ctaSub] = ['Clean now?', `${formatBytes(reclaimable)} for good`];
-  else if (nothingLeft) [ctaLabel, ctaSub] = ['Rescan', allClear ? 'all clear' : 'nothing to clean'];
-  else if (!lastScanAt) [ctaLabel, ctaSub] = ['Scan', 'find junk'];
+  let ctaLabel = t('clean');
+  let ctaSub = reclaimable > 0 ? formatBytes(reclaimable) : t('nothingToRemove');
+  if (cleaning) [ctaLabel, ctaSub] = [t('cleaning'), formatBytes(reclaimable)];
+  else if (scanning) [ctaLabel, ctaSub] = [t('scanning'), phase ?? t('loading')];
+  else if (armed) [ctaLabel, ctaSub] = [t('confirm'), formatBytes(reclaimable)];
+  else if (nothingLeft) [ctaLabel, ctaSub] = [t('rescan'), t('allClear')];
+  else if (!lastScanAt) [ctaLabel, ctaSub] = [t('smartScan'), t('lookingForJunk')];
 
   const ctaAction = nothingLeft || (!lastScanAt && !scanning) ? rescan : clean;
   const ctaDisabled = !nothingLeft && !!lastScanAt && !canClean;
@@ -277,12 +279,21 @@ export default function SmartScan() {
     ? ''
     : usageKnown
       ? stale
-        ? `${stale} not used for 6+ months`
-        : 'All used in the last 6 months'
-      : 'Installed on this computer';
+        ? (zh ? `${stale} 个应用超过 6 个月未使用` : `${stale} not used for 6+ months`)
+        : (zh ? '所有应用均在最近 6 个月内使用过' : 'All used in the last 6 months')
+      : (zh ? '已安装在此电脑上' : 'Installed on this computer');
 
   const prot = protection.data;
-  const protSub = prot ? (prot.notes[0] ?? `${prot.provider} is ${prot.enabled ? 'on' : 'off'}`) : '';
+  const protSub = prot
+    ? (zh
+      ? prot.notes[0] === 'Antivirus is on' ? '防病毒已开启'
+        : prot.notes[0] === 'Antivirus is off' ? '防病毒已关闭'
+          : prot.notes[0] === 'Could not read antivirus status' ? '无法读取防病毒状态'
+            : prot.notes[0] === 'Gatekeeper is on' ? 'Gatekeeper 已开启'
+              : prot.notes[0] === 'Could not find XProtect' ? '未找到 XProtect'
+                : (prot.notes[0] ?? (prot.enabled ? '安全保护已开启' : '安全保护已关闭'))
+      : (prot.notes[0] ?? `${prot.provider} is ${prot.enabled ? 'on' : 'off'}`))
+    : '';
   const openProtection = () => go('protection');
   const onProtKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -294,7 +305,7 @@ export default function SmartScan() {
   return (
     <div className="screen home">
       <div className="home-top">
-        <section className="hero card-w rise" style={delay(0.08)} aria-label="Scan result">
+        <section className="hero card-w rise" style={delay(0.08)} aria-label={t('smartScan')}>
           <div className="hero-plume">
             <Flow mode="plume" calm={afterClean} pulse={cleanPulse} />
           </div>
@@ -303,11 +314,11 @@ export default function SmartScan() {
               <span className={`dot ${dot}`} />
               <span className="eyebrow-t">{eyebrow}</span>
             </span>
-            <h1>{afterClean ? 'Left to clean' : 'Ready to reclaim'}</h1>
+            <h1>{afterClean ? t('leftToClean') : t('readyToReclaim')}</h1>
             <div className="big" aria-live="polite">
               <span>{big.value}</span> <small>{big.unit}</small>
             </div>
-            <p>Caches and temp files are deleted for good — they rebuild themselves. Your own files always go to Trash.</p>
+            <p>{t('cacheNote')}</p>
             <div className="actions">
               <CleanButton
                 label={ctaLabel}
@@ -320,7 +331,7 @@ export default function SmartScan() {
               />
               <div className="act-text">
                 <button type="button" className="link" onClick={() => go('cleanup')}>
-                  Review what gets removed <Icon name="arrow" size={16} />
+                  {t('reviewRemoval')} <Icon name="arrow" size={16} />
                 </button>
                 <span className="hint">{hint}</span>
                 {(scanning || cleaning) && (
@@ -338,11 +349,11 @@ export default function SmartScan() {
           </div>
         </section>
 
-        <section className="map card-w rise" style={delay(0.16)} aria-label="Space map">
+        <section className="map card-w rise" style={delay(0.16)} aria-label={t('spaceMap')}>
           <div className="map-head">
-            <b>Space map</b>
+            <b>{t('spaceMap')}</b>
             <button type="button" className="link" onClick={() => go('spaces')}>
-              Open ›
+              {t('open')} ›
             </button>
           </div>
           <div className="map-body">
@@ -350,12 +361,12 @@ export default function SmartScan() {
               bubbles.length ? (
                 <Bubbles items={bubbles} onSelect={() => go('spaces')} />
               ) : (
-                <div className="map-empty">No folders to show yet</div>
+                <div className="map-empty">{t('noFoldersYet')}</div>
               )
             ) : spacesError && !spacesScanning ? (
               <div className="map-empty">
                 <button type="button" className="btn small" onClick={() => void scanSpaces()}>
-                  <Icon name="scan" /> Measure again
+                  <Icon name="scan" /> {t('measureAgain')}
                 </button>
               </div>
             ) : (
@@ -373,17 +384,17 @@ export default function SmartScan() {
               hasBadges ? (
                 <>
                   <i className="hot-key" />
-                  <span>Badge: space you can free there</span>
+                  <span>{t('reclaimable')}</span>
                 </>
               ) : (
-                <span>{afterClean ? 'No folders left to clean' : 'Sized by how much space they take'}</span>
+                <span>{afterClean ? t('allClear') : t('noFoldersYet')}</span>
               )
             ) : spacesError && !spacesScanning ? (
-              <span>Could not measure your folders</span>
+              <span>{t('noMapYet')}</span>
             ) : (
               <>
                 <span className="spinner" />
-                <span>Measuring folders…</span>
+                <span>{t('measuringFolders')}</span>
               </>
             )}
           </div>
@@ -400,7 +411,7 @@ export default function SmartScan() {
             <span className="glass-ico">
               <Icon name="broom" />
             </span>
-            <b>Cleanup</b>
+            <b>{t('cleanup')}</b>
           </div>
           <div className="lc-num">
             {junk ? (
@@ -412,27 +423,27 @@ export default function SmartScan() {
               <span className="lc-skel" />
             )}
           </div>
-          <div className="lc-sub">{allClear ? 'Caches & temp files removed' : 'Caches · temp files · trash'}</div>
+          <div className="lc-sub">{allClear ? t('allClear') : t('cleanup')}</div>
           <div className="lc-foot">
             {allClear ? (
               <span className="pill done">
                 <Icon name="check" />
-                Removed
+                {t('remove')}
               </span>
             ) : (
               <button type="button" className="pill" onClick={() => void clean()} disabled={!canClean}>
                 {cleaning ? (
                   <>
                     <span className="spinner pill-spin" />
-                    Removing
+                    {t('cleaning')}
                   </>
                 ) : armed ? (
                   <>
-                    Confirm <Icon name="check" />
+                    {t('confirm')} <Icon name="check" />
                   </>
                 ) : (
                   <>
-                    Remove <Icon name="arrow" />
+                    {t('remove')} <Icon name="arrow" />
                   </>
                 )}
               </button>
@@ -446,13 +457,13 @@ export default function SmartScan() {
             <span className="glass-ico">
               <Icon name="gauge" />
             </span>
-            <b>Speed</b>
+            <b>{t('speed')}</b>
           </div>
           <div className="lc-num">
             {startupItems ? (
               <>
                 <strong>{heavy}</strong>
-                <em>{heavy === 1 ? 'heavy app' : 'heavy apps'}</em>
+                <em>{zh ? '个高影响应用' : heavy === 1 ? 'heavy app' : 'heavy apps'}</em>
               </>
             ) : startup.error ? (
               <strong>—</strong>
@@ -462,16 +473,16 @@ export default function SmartScan() {
           </div>
           <div className="lc-sub">
             {startupItems
-              ? `At login · ${enabledItems.length} of ${startupItems.length} items on`
+              ? (zh ? `登录时 · ${enabledItems.length}/${startupItems.length} 项已开启` : `At login · ${enabledItems.length} of ${startupItems.length} items on`)
               : startup.error
-                ? 'Could not read login items'
-                : 'Checking login items…'}
+                ? (zh ? '无法读取登录项' : 'Could not read login items')
+                : (zh ? '正在检查登录项…' : 'Checking login items…')}
           </div>
           <div className="lc-foot">
             <button
               type="button"
               className={`slider${startupItems ? '' : ' loading'}`}
-              aria-label="Manage apps that start at login"
+              aria-label={zh ? '管理登录时启动的应用' : 'Manage apps that start at login'}
               onClick={() => go('speed')}
             >
               <span className="fill" style={sliderFill} />
@@ -485,7 +496,7 @@ export default function SmartScan() {
           style={delay(0.36)}
           role="button"
           tabIndex={0}
-          aria-label="Open Protection"
+          aria-label={zh ? '打开安全保护' : 'Open Protection'}
           onClick={openProtection}
           onKeyDown={onProtKey}
         >
@@ -494,7 +505,7 @@ export default function SmartScan() {
             <span className="glass-ico">
               <Icon name="shield" />
             </span>
-            <b>Protection</b>
+            <b>{t('protection')}</b>
           </div>
           <div className="lc-num">
             {prot ? (
@@ -509,7 +520,7 @@ export default function SmartScan() {
             )}
           </div>
           <div className="lc-sub" title={protSub}>
-            {prot ? protSub : protection.error ? 'Could not read protection status' : 'Checking protection…'}
+            {prot ? protSub : protection.error ? (zh ? '无法读取安全保护状态' : 'Could not read protection status') : (zh ? '正在检查安全保护…' : 'Checking protection…')}
           </div>
           <div className="lc-foot parts" aria-hidden="true">
             {PARTICLES.map((s, i) => (
@@ -525,13 +536,13 @@ export default function SmartScan() {
             <span className="glass-ico">
               <Icon name="apps" />
             </span>
-            <b>Applications</b>
+            <b>{t('applications')}</b>
           </div>
           <div className="lc-num">
             {appList ? (
               <>
                 <strong>{appList.length}</strong>
-                <em>{appList.length === 1 ? 'app' : 'apps'}</em>
+                <em>{zh ? '个应用' : appList.length === 1 ? 'app' : 'apps'}</em>
               </>
             ) : apps.error ? (
               <strong>—</strong>
@@ -539,10 +550,10 @@ export default function SmartScan() {
               <span className="lc-skel" />
             )}
           </div>
-          <div className="lc-sub">{appList ? appsSub : apps.error ? 'Could not list apps' : 'Listing installed apps…'}</div>
+          <div className="lc-sub">{appList ? appsSub : apps.error ? (zh ? '无法列出应用' : 'Could not list apps') : (zh ? '正在读取已安装应用…' : 'Listing installed apps…')}</div>
           <div className="lc-foot">
             <button type="button" className="pill" onClick={() => go('apps')}>
-              Review <Icon name="arrow" />
+              {t('review')} <Icon name="arrow" />
             </button>
           </div>
         </article>

@@ -7,6 +7,7 @@ import { shortPath } from '../lib/format';
 import { useStore } from '../state';
 import './system.css';
 import './support.css';
+import { getLocale, t } from '../i18n';
 
 type NewMsg = { role: 'user'; text: string } | { role: 'ai'; advice: AiAdvice } | { role: 'err'; text: string };
 type Msg = NewMsg & { id: number };
@@ -27,6 +28,7 @@ const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 
 function KeySetup({ provider }: { provider: AiProvider }) {
   const { setApiKey, toast } = useStore();
+  const zh = getLocale() === 'zh-CN';
   const [key, setKey] = useState('');
   const [saving, setSaving] = useState(false);
   const info = PROVIDERS[provider];
@@ -55,9 +57,11 @@ function KeySetup({ provider }: { provider: AiProvider }) {
       <span className="sy-orb" style={{ width: 52, height: 52, borderRadius: 18 }}>
         <Icon name="lock" />
       </span>
-      <h3>Connect {info.name}</h3>
+      <h3>{zh ? `连接 ${info.name}` : `Connect ${info.name}`}</h3>
       <p>
-        The assistant uses your own {info.name} API key. It is stored securely on this computer and only sent to {info.name}.
+        {zh
+          ? `助手使用你自己的 ${info.name} API 密钥。密钥安全保存在此电脑上，只发送到 ${info.name}。`
+          : `The assistant uses your own ${info.name} API key. It is stored securely on this computer and only sent to ${info.name}.`}
       </p>
       <div className="sy-keyrow">
         <input
@@ -65,7 +69,7 @@ function KeySetup({ provider }: { provider: AiProvider }) {
           type="password"
           autoComplete="off"
           spellCheck={false}
-          placeholder={`Paste your key (${info.placeholder})`}
+          placeholder={zh ? `粘贴密钥（${info.placeholder}）` : `Paste your key (${info.placeholder})`}
           value={key}
           onChange={(e) => setKey(e.target.value)}
           onKeyDown={(e) => {
@@ -75,12 +79,12 @@ function KeySetup({ provider }: { provider: AiProvider }) {
         />
         <button type="button" className="btn primary" onClick={() => void save()} disabled={saving || !key.trim()}>
           {saving ? <span className="spinner on-ink" /> : <Icon name="check" />}
-          Save key
+          {zh ? '保存密钥' : 'Save key'}
         </button>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <button type="button" className="sy-link" onClick={openKeys}>
-          Get a key
+          {zh ? '获取密钥' : 'Get a key'}
           <Icon name="arrow" />
         </button>
         <span className="sy-privacy">
@@ -94,6 +98,7 @@ function KeySetup({ provider }: { provider: AiProvider }) {
 
 export default function Assistant() {
   const { settings, updateSettings, junk, spaces, disk, system, toast, go, refreshDisk } = useStore();
+  const zh = getLocale() === 'zh-CN';
   const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
@@ -210,7 +215,7 @@ export default function Assistant() {
       if (res.removed > 0) {
         setTrashed((s) => new Set(s).add(norm(p)));
         setLargeFiles((fs) => (fs ? fs.filter((f) => norm(f.path) !== norm(p)) : fs));
-        toast(`Moved ${baseName(p)} to Trash — you can restore it from there`);
+        toast(zh ? `已将 ${baseName(p)} 移到回收站，可从那里恢复` : `Moved ${baseName(p)} to Trash — you can restore it from there`);
         void refreshDisk();
       } else {
         toast(res.skipped[0] ?? `Could not move ${baseName(p)} to Trash`, 'err');
@@ -224,12 +229,12 @@ export default function Assistant() {
 
   return (
     <div className="screen">
-      <ScreenHead title="Assistant" sub="Ask about your disk in plain words. You get clear advice, and nothing is removed without your say.">
+      <ScreenHead title={t('assistant')} sub={getLocale() === 'zh-CN' ? '用自然语言询问磁盘情况；得到建议后不会未经确认就删除任何内容。' : 'Ask about your disk in plain words. You get clear advice, and nothing is removed without your say.'}>
         {settings && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {switching && <span className="spinner" />}
             <Segmented<AiProvider>
-              label="Assistant provider"
+              label={t('assistantProvider')}
               value={provider}
               onChange={(p) => void switchProvider(p)}
               options={[
@@ -254,9 +259,11 @@ export default function Assistant() {
             <span className="sy-orb">
               <Icon name="assist" />
             </span>
-            <h2>What would you like to know?</h2>
+            <h2>{getLocale() === 'zh-CN' ? '你想了解什么？' : 'What would you like to know?'}</h2>
             <p>
-              I can look at your scan results, the biggest folders and large files, then suggest what is safe to remove and what is worth keeping.
+              {zh
+                ? '我可以查看扫描结果、占用最大的文件夹和大文件，然后建议哪些可以安全删除、哪些值得保留。'
+                : 'I can look at your scan results, the biggest folders and large files, then suggest what is safe to remove and what is worth keeping.'}
             </p>
             <span className="sy-privacy">
               <Icon name="shield" />
@@ -312,7 +319,9 @@ export default function Assistant() {
                             <div className="sy-sug-top">
                               <b>{baseName(s.path)}</b>
                               <span className={`tag ${s.verdict}`}>
-                                {s.verdict === 'safe' ? 'Safe to remove' : s.verdict === 'review' ? 'Review first' : 'Keep'}
+                                {zh
+                                  ? s.verdict === 'safe' ? '可安全删除' : s.verdict === 'review' ? '请先检查' : '保留'
+                                  : s.verdict === 'safe' ? 'Safe to remove' : s.verdict === 'review' ? 'Review first' : 'Keep'}
                               </span>
                             </div>
                             <div className="sy-sug-path" title={s.path}>
@@ -323,13 +332,13 @@ export default function Assistant() {
                               {gone ? (
                                 <span className="sy-lock">
                                   <Icon name="check" />
-                                  Moved to Trash
+                                  {zh ? '已移到回收站' : 'Moved to Trash'}
                                 </span>
                               ) : (
                                 <>
                                   <button type="button" className="btn small" onClick={() => reveal(full)}>
                                     <Icon name="reveal" />
-                                    Reveal
+                                    {zh ? '在文件夹中显示' : 'Reveal'}
                                   </button>
                                   {canTrash &&
                                     (trashing === key ? (
@@ -339,23 +348,23 @@ export default function Assistant() {
                                       </span>
                                     ) : confirm === key ? (
                                       <div className="sy-confirm">
-                                        <span>Move to Trash? You can restore it.</span>
+                                        <span>{zh ? '移到回收站？可以恢复。' : 'Move to Trash? You can restore it.'}</span>
                                         <button type="button" className="btn small ghost" onClick={() => setConfirm(null)}>
-                                          Cancel
+                                          {t('cancel')}
                                         </button>
                                         <button type="button" className="btn small danger" onClick={() => void moveToTrash(key, full)}>
-                                          Move
+                                          {zh ? '移除' : 'Move'}
                                         </button>
                                       </div>
                                     ) : (
                                       <button type="button" className="btn small" disabled={trashing !== null} onClick={() => setConfirm(key)}>
                                         <Icon name="trash" />
-                                        Move to Trash
+                                        {t('moveToTrash')}
                                       </button>
                                     ))}
                                   {junkish && s.verdict !== 'keep' && (
                                     <button type="button" className="btn small ghost" onClick={() => go('cleanup')}>
-                                      Clean in Cleanup
+                                      {zh ? '前往清理' : 'Clean in Cleanup'}
                                       <Icon name="arrow" />
                                     </button>
                                   )}
@@ -378,7 +387,7 @@ export default function Assistant() {
             <span className="sy-ai-ico">
               <Icon name="assist" />
             </span>
-            <div className="sy-bubble" style={{ padding: 0 }} role="status" aria-label="Thinking">
+            <div className="sy-bubble" style={{ padding: 0 }} role="status" aria-label={t('thinking')}>
               <span className="sy-dots">
                 <i />
                 <i />
@@ -392,7 +401,9 @@ export default function Assistant() {
 
       <div className="sy-composer">
         <div className="sy-chips">
-          {SUGGESTIONS.map((s) => (
+          {(getLocale() === 'zh-CN'
+            ? ['哪些内容可以安全删除？', '为什么磁盘快满了？', '哪些大文件一年没使用？']
+            : SUGGESTIONS).map((s) => (
             <button key={s} type="button" disabled={!ready || asking} onClick={() => void send(s)}>
               <Icon name="spark" />
               {s}
@@ -404,18 +415,20 @@ export default function Assistant() {
             ref={taRef}
             className="sy-ta"
             rows={1}
-            placeholder={ready ? 'Ask anything about your disk' : `Add your ${PROVIDERS[provider].name} key to start`}
+            placeholder={ready
+              ? (getLocale() === 'zh-CN' ? '询问磁盘相关问题' : 'Ask anything about your disk')
+              : (getLocale() === 'zh-CN' ? `请先添加 ${PROVIDERS[provider].name} 密钥` : `Add your ${PROVIDERS[provider].name} key to start`)}
             value={text}
             disabled={!ready}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
-            aria-label="Message"
+            aria-label={t('message')}
           />
-          <button type="button" className="sy-send" disabled={!ready || asking || !text.trim()} onClick={() => void send(text)} aria-label="Send">
+          <button type="button" className="sy-send" disabled={!ready || asking || !text.trim()} onClick={() => void send(text)} aria-label={t('send')}>
             {asking ? <span className="spinner" style={{ borderColor: 'rgba(255,255,255,0.35)', borderTopColor: '#fff' }} /> : <Icon name="arrow" />}
           </button>
         </div>
-        <div className="sy-hint">Enter to send · Shift+Enter for a new line</div>
+        <div className="sy-hint">{t('enterToSend')}</div>
       </div>
     </div>
   );

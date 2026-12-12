@@ -7,6 +7,7 @@ import { formatBytes, formatDate, shortPath, splitBytes, sum } from '../lib/form
 import { useFileIcons } from '../lib/useFileIcons';
 import { driveOf, useStore } from '../state';
 import './files.css';
+import { getLocale, t } from '../i18n';
 
 const PAGE = 30;
 
@@ -144,10 +145,10 @@ export default function Duplicates() {
 
   return (
     <div className="screen">
-      <ScreenHead title="Duplicates" sub="Identical files, matched by content, not by name. We keep the newest copy and move the rest to the Trash.">
+      <ScreenHead title={t('duplicates')} sub={getLocale() === 'zh-CN' ? '依据文件内容查找完全相同的副本；保留最新副本，其余移到回收站。' : 'Identical files, matched by content, not by name. We keep the newest copy and move the rest to the Trash.'}>
         {groups && groups.length > 0 && (
           <div className="fx-stat">
-            <span>Wasted</span>
+            <span>{t('wasted')}</span>
             <div className="fx-big">
               {total.value}
               <small>{total.unit}</small>
@@ -156,16 +157,16 @@ export default function Duplicates() {
         )}
         <button type="button" className="btn small" onClick={() => void load(true)} disabled={loading || trashing}>
           {loading ? <span className="spinner" /> : <Icon name="scan" />}
-          {loading ? 'Comparing' : 'Rescan'}
+          {loading ? t('comparingFiles') : t('rescan')}
         </button>
       </ScreenHead>
 
       {!groups && (
         <section className="card-w rise">
           {failed ? (
-            <Empty icon="warning" title="Comparison didn't finish" text="Something got in the way. Give it another try.">
+            <Empty icon="warning" title={getLocale() === 'zh-CN' ? '比较未完成' : "Comparison didn't finish"} text={getLocale() === 'zh-CN' ? '发生阻断，请再试一次。' : 'Something got in the way. Give it another try.'}>
               <button type="button" className="btn primary" onClick={() => void load(true)}>
-                Try again
+                {t('tryAgain')}
               </button>
             </Empty>
           ) : (
@@ -173,7 +174,7 @@ export default function Duplicates() {
               <span className="orb">
                 <Icon name="dupes" />
               </span>
-              <h3>Comparing your files</h3>
+              <h3>{t('comparingFiles')}</h3>
               <p>{prog?.phase ? `${prog.phase}. ` : ''}We check contents byte by byte, so this can take a minute or two. Feel free to look around meanwhile.</p>
               <Progress value={prog && prog.total > 0 ? prog.done / prog.total : undefined} />
               {prog?.current && <div className="cur">{shortPath(prog.current, home)}</div>}
@@ -184,7 +185,7 @@ export default function Duplicates() {
 
       {groups && groups.length === 0 && (
         <section className="card-w rise">
-          <Empty icon="check" title="No duplicates" text="Every file here is one of a kind. Nice and tidy." />
+          <Empty icon="check" title={t('noDuplicates')} text={getLocale() === 'zh-CN' ? '此处没有重复文件，文件已保持整洁。' : 'Every file here is one of a kind. Nice and tidy.'} />
         </section>
       )}
 
@@ -214,7 +215,7 @@ export default function Duplicates() {
                       checked={!off}
                       disabled={trashing}
                       onChange={() => toggleGroup(g.hash)}
-                      aria-label={`Include ${name}`}
+                      aria-label={getLocale() === 'zh-CN' ? `包含 ${name}` : `Include ${name}`}
                     />
                     {icons[g.files[0].path] ? (
                       <span className="chip-ico real">
@@ -235,10 +236,10 @@ export default function Duplicates() {
                     </div>
                     <div className="fx-wasted">
                       <b>{formatBytes(wasted(g))}</b>
-                      <span>wasted</span>
+                      <span>{getLocale() === 'zh-CN' ? '浪费空间' : 'wasted'}</span>
                     </div>
                   </div>
-                  <div className="list fx-copies" role="radiogroup" aria-label={`Copy of ${name} to keep`}>
+                  <div className="list fx-copies" role="radiogroup" aria-label={getLocale() === 'zh-CN' ? `选择要保留的 ${name} 副本` : `Copy of ${name} to keep`}>
                     {g.files.map((f) => {
                       const kept = f.path === keeper;
                       const drive = driveOf(f.path, home, disks);
@@ -251,7 +252,7 @@ export default function Duplicates() {
                             checked={kept}
                             disabled={trashing}
                             onChange={() => setKeep((k) => ({ ...k, [g.hash]: f.path }))}
-                            aria-label="Keep this one"
+                            aria-label={getLocale() === 'zh-CN' ? '保留此副本' : 'Keep this one'}
                           />
                           <div className="grow">
                             <div className="title" title={f.path}>
@@ -265,16 +266,16 @@ export default function Duplicates() {
                               )}
                             </div>
                             <div className="sub">
-                              Modified {formatDate(f.modified)}
-                              {f.path === newest && ' · newest'}
+                              {getLocale() === 'zh-CN' ? '修改于' : 'Modified'} {formatDate(f.modified)}
+                              {f.path === newest && (getLocale() === 'zh-CN' ? ' · 最新' : ' · newest')}
                             </div>
                           </div>
-                          <span className={`fx-fate ${kept ? 'keep' : 'trash'}`}>{kept ? 'Keep' : off ? 'Leave' : 'To Trash'}</span>
+                          <span className={`fx-fate ${kept ? 'keep' : 'trash'}`}>{kept ? t('keep') : off ? (getLocale() === 'zh-CN' ? '保留不动' : 'Leave') : t('toTrash')}</span>
                           <button
                             type="button"
                             className="icon-btn"
-                            title="Show in folder"
-                            aria-label="Show in folder"
+                            title={t('showInFolder')}
+                            aria-label={t('showInFolder')}
                             onClick={(e) => {
                               e.preventDefault();
                               reveal(f.path);
@@ -298,21 +299,23 @@ export default function Duplicates() {
 
           {n > 0 &&
             (confirming ? (
-              <div className="fx-dock" role="alertdialog" aria-label="Confirm move to Trash">
+              <div className="fx-dock" role="alertdialog" aria-label={getLocale() === 'zh-CN' ? '确认移到回收站' : 'Confirm move to Trash'}>
                 <span className="chip-ico">
                   <Icon name="trash" />
                 </span>
                 <div className="grow">
                   <div className="fx-dock-q">
-                    Move {n} {n === 1 ? 'copy' : 'copies'} ({formatBytes(trashSize)}) to Trash?
+                    {getLocale() === 'zh-CN'
+                      ? `将 ${n} 个副本（${formatBytes(trashSize)}）移到回收站？`
+                      : `Move ${n} ${n === 1 ? 'copy' : 'copies'} (${formatBytes(trashSize)}) to Trash?`}
                   </div>
-                  <div className="fx-dock-note">One copy of each file stays where it is. You can restore the rest from the Trash.</div>
+                  <div className="fx-dock-note">{getLocale() === 'zh-CN' ? '每个文件保留一个副本，其余副本可从回收站恢复。' : 'One copy of each file stays where it is. You can restore the rest from the Trash.'}</div>
                 </div>
                 <button type="button" className="btn ghost" onClick={() => setConfirming(false)}>
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button type="button" className="btn primary" onClick={() => void trash()} autoFocus>
-                  Move to Trash
+                  {t('moveToTrash')}
                 </button>
               </div>
             ) : (

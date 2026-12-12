@@ -8,6 +8,7 @@ import { formatBytes, shortPath, splitBytes } from '../lib/format';
 import { useFileIcons } from '../lib/useFileIcons';
 import { driveName, useStore } from '../state';
 import './files.css';
+import { getLocale, t } from '../i18n';
 
 const MAX_BUBBLES = 12;
 const HINT_MIN = 50 * 1024 * 1024;
@@ -28,14 +29,14 @@ interface Source {
 let lastSource = HOME_SRC;
 
 export default function SpaceMap() {
-  const { spaceMaps, spacesBusy, spacesFailed, scanSpaces, scanning, progress, system, disks, toast, go } = useStore();
+  const { spaceMaps, spacesBusy, spacesFailed, scanSpaces, scanning, progress, system, disks, toast, go, locale } = useStore();
   const [picked, setPicked] = useState(lastSource);
   const [trail, setTrail] = useState<SpaceNode[]>([]);
   const [focus, setFocus] = useState<string | null>(null);
 
   const sources = useMemo<Source[]>(
-    () => [{ key: HOME_SRC, label: 'Home' }, ...(disks ?? []).map((d) => ({ key: d.mount, label: driveName(d), disk: d }))],
-    [disks],
+    () => [{ key: HOME_SRC, label: getLocale() === 'zh-CN' ? '主目录' : 'Home' }, ...(disks ?? []).map((d) => ({ key: d.mount, label: driveName(d), disk: d }))],
+    [disks, locale],
   );
   // a drive that went away falls back to home
   const source = sources.find((s) => s.key === picked) ?? sources[0];
@@ -125,7 +126,7 @@ export default function SpaceMap() {
 
   return (
     <div className="screen">
-      <ScreenHead title="Space Map" sub="See what fills your disk. Bigger bubble, more space. Tap one to look inside, or give it a push.">
+      <ScreenHead title={t('spaceMap')} sub={getLocale() === 'zh-CN' ? '查看占用磁盘空间最多的内容。气泡越大，占用越多；点击可深入查看。' : 'See what fills your disk. Bigger bubble, more space. Tap one to look inside, or give it a push.'}>
         {current && (
           <div className="fx-stat">
             <span>{trail.length ? 'This folder' : `Mapped · ${source.label}`}</span>
@@ -137,13 +138,13 @@ export default function SpaceMap() {
         )}
         <button type="button" className="btn small" onClick={() => void rescan()} disabled={busy}>
           {busy ? <span className="spinner" /> : <Icon name="scan" />}
-          {busy ? 'Mapping' : 'Rescan'}
+          {busy ? t('measuring') : t('rescan')}
         </button>
       </ScreenHead>
 
       {sources.length > 1 && (
         <div className="fx-source rise" style={{ animationDelay: '0.03s' }}>
-          <Segmented<string> label="What to map" value={source.key} onChange={pick} options={sources.map((s) => ({ value: s.key, label: s.label }))} />
+          <Segmented<string> label={getLocale() === 'zh-CN' ? '选择要查看的磁盘' : 'What to map'} value={source.key} onChange={pick} options={sources.map((s) => ({ value: s.key, label: s.label }))} />
           <SourceNote source={source} home={home} />
         </div>
       )}
@@ -161,15 +162,15 @@ export default function SpaceMap() {
               {prog?.current && <div className="cur">{shortPath(prog.current, home)}</div>}
             </div>
           ) : failed ? (
-            <Empty icon="warning" title={`Couldn't map ${source.disk ? source.label : 'your folders'}`} text="Something got in the way. Give it another try.">
+            <Empty icon="warning" title={getLocale() === 'zh-CN' ? `无法绘制${source.disk ? source.label : '你的文件夹'}` : `Couldn't map ${source.disk ? source.label : 'your folders'}`} text={getLocale() === 'zh-CN' ? '发生阻断，请再试一次。' : 'Something got in the way. Give it another try.'}>
               <button type="button" className="btn primary" onClick={() => void rescan()}>
-                Try again
+                {getLocale() === 'zh-CN' ? '再试一次' : 'Try again'}
               </button>
             </Empty>
           ) : (
-            <Empty icon="bubbles" title="No map yet" text={`Measure ${where} to see where the space goes.`}>
+            <Empty icon="bubbles" title={t('noMapYet')} text={getLocale() === 'zh-CN' ? `测量${where}以查看空间分布。` : `Measure ${where} to see where the space goes.`}>
               <button type="button" className="btn primary" onClick={() => void rescan()}>
-                <Icon name="scan" /> {source.disk ? `Map ${source.label}` : 'Map my disk'}
+                <Icon name="scan" /> {source.disk ? (getLocale() === 'zh-CN' ? `绘制 ${source.label}` : `Map ${source.label}`) : (getLocale() === 'zh-CN' ? '绘制我的磁盘' : 'Map my disk')}
               </button>
             </Empty>
           )}
@@ -178,9 +179,9 @@ export default function SpaceMap() {
 
       {tree && current && (
         <div className="fx-map">
-          <section className="card-w fx-stage rise" style={{ animationDelay: '0.06s' }} aria-label="Space map">
+          <section className="card-w fx-stage rise" style={{ animationDelay: '0.06s' }} aria-label={t('spaceMap')}>
             <div className="fx-stage-head">
-              <nav className="fx-crumbs" aria-label="Folder path">
+              <nav className="fx-crumbs" aria-label={getLocale() === 'zh-CN' ? '文件夹路径' : 'Folder path'}>
                 {[tree, ...trail].map((n, i, all) => (
                   <span key={i} style={{ display: 'contents' }}>
                     {i > 0 && <span className="sep">/</span>}
@@ -200,35 +201,35 @@ export default function SpaceMap() {
               <span className="grow" />
               {trail.length > 0 && (
                 <button type="button" className="btn small ghost" onClick={() => setTrail(trail.slice(0, -1))}>
-                  <Icon name="arrow" style={{ transform: 'rotate(180deg)' }} /> Up
+                  <Icon name="arrow" style={{ transform: 'rotate(180deg)' }} /> {getLocale() === 'zh-CN' ? '返回上一级' : 'Up'}
                 </button>
               )}
             </div>
             {bubbles.length ? (
               <Bubbles items={bubbles} onSelect={onBubble} selectedId={focus ?? undefined} />
             ) : (
-              <Empty icon="folder" title="Nothing big in here" text="This folder is empty or only holds tiny files." />
+              <Empty icon="folder" title={getLocale() === 'zh-CN' ? '此处没有大文件' : 'Nothing big in here'} text={t('noFolderContents')} />
             )}
             <div className="fx-stage-foot">
               <i />
-              <span>Badge: something here can be cleaned</span>
+              <span>{getLocale() === 'zh-CN' ? '标记：此处有可清理的空间' : 'Badge: something here can be cleaned'}</span>
               <span className="grow" />
               {busy && (
                 <>
                   <span className="spinner" style={{ width: 14, height: 14 }} />
-                  <span>Updating</span>
+                  <span>{getLocale() === 'zh-CN' ? '正在更新' : 'Updating'}</span>
                 </>
               )}
             </div>
           </section>
 
-          <aside className="card-w fx-side rise" style={{ animationDelay: '0.12s' }} aria-label="Folder contents">
+          <aside className="card-w fx-side rise" style={{ animationDelay: '0.12s' }} aria-label={getLocale() === 'zh-CN' ? '文件夹内容' : 'Folder contents'}>
             <div className="fx-side-head">
               <div className="grow">
                 <h2>{current === tree ? rootLabel : current.name}</h2>
                 <p title={current.path}>{shortPath(current.path, home)}</p>
               </div>
-              <button type="button" className="icon-btn" title="Show in folder" aria-label="Show in folder" onClick={() => reveal(current.path)}>
+              <button type="button" className="icon-btn" title={t('showInFolder')} aria-label={t('showInFolder')} onClick={() => reveal(current.path)}>
                 <Icon name="reveal" />
               </button>
             </div>
@@ -244,7 +245,7 @@ export default function SpaceMap() {
               </div>
             )}
             {kids.length === 0 ? (
-              <Empty icon="folder" title="Empty folder" />
+              <Empty icon="folder" title={getLocale() === 'zh-CN' ? '空文件夹' : 'Empty folder'} />
             ) : (
               <div className="list fx-list">
                 {kids.slice(0, 80).map((c) => {
@@ -289,7 +290,7 @@ export default function SpaceMap() {
                       <button
                         type="button"
                         className="icon-btn"
-                        title="Show in folder"
+                        title={t('showInFolder')}
                         aria-label={`Show ${c.name} in folder`}
                         onClick={(e) => {
                           e.stopPropagation();

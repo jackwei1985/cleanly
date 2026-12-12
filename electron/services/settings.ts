@@ -1,7 +1,7 @@
 import { app, safeStorage } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import type { AiProvider, Background, Settings, Theme } from '../../shared/types';
+import type { AiProvider, Background, Language, Settings, Theme } from '../../shared/types';
 
 type StoredSettings = Omit<Settings, 'hasClaudeKey' | 'hasOpenAiKey'>;
 type StoredKeys = Partial<Record<AiProvider, string>>;
@@ -10,6 +10,7 @@ const DEFAULTS: StoredSettings = {
   aiProvider: 'claude',
   background: 'mist',
   theme: 'system',
+  language: 'system',
   largeFileMinMb: 500,
   confirmBeforeClean: true,
 };
@@ -17,6 +18,7 @@ const DEFAULTS: StoredSettings = {
 const PROVIDERS: readonly AiProvider[] = ['claude', 'chatgpt'];
 const BACKGROUNDS: readonly Background[] = ['mist', 'grid', 'dots', 'grain'];
 const THEMES: readonly Theme[] = ['light', 'dark', 'system'];
+const LANGUAGES: readonly Language[] = ['system', 'zh-CN', 'en'];
 const MIN_LARGE_MB = 10;
 const MAX_LARGE_MB = 100_000;
 
@@ -68,6 +70,10 @@ function validatePatch(patch: unknown): Partial<StoredSettings> {
       case 'theme':
         if (!THEMES.includes(value as Theme)) throw new Error('Unknown appearance.');
         out.theme = value as Theme;
+        break;
+      case 'language':
+        if (!LANGUAGES.includes(value as Language)) throw new Error('Unknown language.');
+        out.language = value as Language;
         break;
       case 'largeFileMinMb':
         if (typeof value !== 'number' || !Number.isFinite(value) || value < MIN_LARGE_MB || value > MAX_LARGE_MB) {

@@ -118,6 +118,7 @@ export type AiProvider = 'claude' | 'chatgpt';
 export type Background = 'mist' | 'grid' | 'dots' | 'grain';
 /** 'system' follows the OS light/dark setting live */
 export type Theme = 'light' | 'dark' | 'system';
+export type Language = 'system' | 'zh-CN' | 'en';
 
 export interface Settings {
   aiProvider: AiProvider;
@@ -125,6 +126,7 @@ export interface Settings {
   hasOpenAiKey: boolean;
   background: Background;
   theme: Theme;
+  language: Language;
   largeFileMinMb: number;
   confirmBeforeClean: boolean;
 }

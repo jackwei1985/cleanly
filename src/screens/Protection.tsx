@@ -6,6 +6,7 @@ import { Empty, ScreenHead } from '../components/ui';
 import { timeAgo } from '../lib/format';
 import { useStore } from '../state';
 import './system.css';
+import { getLocale, t } from '../i18n';
 
 const SIZE = 160;
 const STROKE = 12;
@@ -96,16 +97,42 @@ function ScoreRing({ score, level }: { score: number; level: Level }) {
 
 type Tri = 'on' | 'off' | 'unknown';
 
-function triTag(v: Tri, labels: [string, string] = ['On', 'Off']) {
+function triTag(v: Tri, labels: [string, string] = [t('on'), t('off')]) {
   if (v === 'on') return <span className="tag sy-on">{labels[0]}</span>;
   if (v === 'off') return <span className="tag sy-offt">{labels[1]}</span>;
-  return <span className="tag">Unknown</span>;
+  return <span className="tag">{t('unknown')}</span>;
 }
 
 const tri = (b: boolean | null): Tri => (b === null ? 'unknown' : b ? 'on' : 'off');
 
+function zhProtectionText(text: string): string {
+  const map: Record<string, string> = {
+    'Antivirus is on': '防病毒已开启',
+    'Antivirus is off': '防病毒已关闭',
+    'Real-time protection is on': '实时保护已开启',
+    'Real-time protection is off': '实时保护已关闭',
+    'Firewall is on': '防火墙已开启',
+    'Firewall is off': '防火墙已关闭',
+    'Could not read antivirus status': '无法读取防病毒状态',
+    'Could not read firewall status': '无法读取防火墙状态',
+    'Could not find XProtect': '未找到 XProtect',
+    'Gatekeeper is on': 'Gatekeeper 已开启',
+    'Gatekeeper is off': 'Gatekeeper 已关闭',
+    'Could not read Gatekeeper status': '无法读取 Gatekeeper 状态',
+    'System Integrity Protection is on': '系统完整性保护已开启',
+    'System Integrity Protection is off': '系统完整性保护已关闭',
+  };
+  if (map[text]) return map[text];
+  if (/^Virus definitions updated /.test(text)) return text.replace('Virus definitions updated ', '病毒库更新于 ');
+  if (/^Last scan /.test(text)) return text.replace('Last scan ', '上次扫描于 ');
+  if (/^XProtect/.test(text)) return text.replace('updated ', '更新于 ');
+  if (/Firewall is off for /.test(text)) return text.replace('Firewall is off for ', '防火墙已关闭：') + ' 网络';
+  return text;
+}
+
 export default function Protection() {
   const { toast } = useStore();
+  const zh = getLocale() === 'zh-CN';
   const [status, setStatus] = useState<ProtectionStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -117,7 +144,7 @@ export default function Protection() {
       setStatus(await api.protection());
     } catch (e) {
       setFailed(true);
-      toast(e instanceof Error ? e.message : 'Could not check protection', 'err');
+      toast(e instanceof Error ? e.message : t('couldNotCheckProtection'), 'err');
     } finally {
       setLoading(false);
     }
@@ -128,7 +155,7 @@ export default function Protection() {
   }, [load]);
 
   const head = (
-    <ScreenHead title="Protection" sub="A quick look at the security your system already has built in." />
+    <ScreenHead title={t('protection')} sub={getLocale() === 'zh-CN' ? '快速检查系统内置的安全保护状态。' : 'A quick look at the security your system already has built in.'} />
   );
 
   if (!status) {
@@ -139,12 +166,12 @@ export default function Protection() {
           {loading || !failed ? (
             <div className="sy-center">
               <span className="spinner" />
-              Checking your protection
+              {t('checkingProtection')}
             </div>
           ) : (
-            <Empty icon="warning" title="Could not check protection" text="Something blocked the check. Try again in a moment.">
+            <Empty icon="warning" title={t('couldNotCheckProtection')} text={zh ? '发生阻断，请稍后再试。' : 'Something blocked the check. Try again in a moment.'}>
               <button type="button" className="btn" onClick={() => void load()}>
-                Try again
+                {t('tryAgain')}
               </button>
             </Empty>
           )}
@@ -160,47 +187,47 @@ export default function Protection() {
   const level: Level = issues === 0 && status.score >= 80 ? 'good' : !status.enabled || issues > 1 ? 'bad' : 'warn';
 
   const facts: { label: string; state: Tri }[] = [
-    { label: status.enabled ? 'Antivirus on' : 'Antivirus off', state: status.enabled ? 'on' : 'off' },
+    { label: status.enabled ? t('antivirusOn') : t('antivirusOff'), state: status.enabled ? 'on' : 'off' },
   ];
-  if (status.realtime !== null) facts.push({ label: `Real-time ${status.realtime ? 'on' : 'off'}`, state: tri(status.realtime) });
-  if (status.firewall !== null) facts.push({ label: `Firewall ${status.firewall ? 'on' : 'off'}`, state: tri(status.firewall) });
-  if (status.definitionsUpdated) facts.push({ label: `Updated ${timeAgo(status.definitionsUpdated, now)}`, state: defsFresh });
+  if (status.realtime !== null) facts.push({ label: status.realtime ? t('realtimeOn') : t('realtimeOff'), state: tri(status.realtime) });
+  if (status.firewall !== null) facts.push({ label: status.firewall ? t('firewallOn') : t('firewallOff'), state: tri(status.firewall) });
+  if (status.definitionsUpdated) facts.push({ label: `${t('updatedAgo')} ${timeAgo(status.definitionsUpdated, now)}`, state: defsFresh });
 
   const rows: { icon: IconName; label: string; detail: string; state: Tri; tag: ReactNode }[] = [
     {
       icon: 'shield',
-      label: 'Antivirus',
+      label: t('antivirus'),
       detail: status.provider,
       state: status.enabled ? 'on' : 'off',
       tag: triTag(status.enabled ? 'on' : 'off'),
     },
     {
       icon: 'spark',
-      label: 'Real-time protection',
-      detail: 'Checks files the moment they are opened or downloaded',
+      label: t('realtimeProtection'),
+      detail: zh ? '在文件打开或下载时立即检查' : 'Checks files the moment they are opened or downloaded',
       state: tri(status.realtime),
       tag: triTag(tri(status.realtime)),
     },
     {
       icon: 'globe',
-      label: 'Firewall',
-      detail: 'Blocks unwanted network connections',
+      label: t('firewall'),
+      detail: zh ? '阻止不需要的网络连接' : 'Blocks unwanted network connections',
       state: tri(status.firewall),
       tag: triTag(tri(status.firewall)),
     },
     {
       icon: 'clock',
-      label: 'Definitions updated',
-      detail: status.definitionsUpdated ? timeAgo(status.definitionsUpdated, now) : 'Not reported by your system',
+      label: t('definitionsUpdated'),
+      detail: status.definitionsUpdated ? timeAgo(status.definitionsUpdated, now) : t('notReported'),
       state: defsFresh,
-      tag: triTag(defsFresh, ['Up to date', 'Out of date']),
+      tag: triTag(defsFresh, [t('upToDate'), t('outOfDate')]),
     },
     {
       icon: 'scan',
-      label: 'Last scan',
-      detail: status.lastScan ? timeAgo(status.lastScan, now) : 'Not reported by your system',
+      label: t('lastScan'),
+      detail: status.lastScan ? timeAgo(status.lastScan, now) : t('notReported'),
       state: scanFresh,
-      tag: triTag(scanFresh, ['Recent', 'A while ago']),
+      tag: triTag(scanFresh, [t('recent'), t('aWhileAgo')]),
     },
   ];
 
@@ -216,10 +243,14 @@ export default function Protection() {
           <div className="sy-hero-text">
             <span className={`eyebrow${level === 'warn' ? ' sy-warn' : level === 'bad' ? ' sy-bad' : ''}`}>
               <span className="dot" />
-              {level === 'good' ? 'You are protected' : level === 'warn' ? 'Mostly protected' : 'Needs attention'}
+              {level === 'good' ? t('youAreProtected') : level === 'warn' ? t('mostlyProtected') : t('needsAttention')}
             </span>
-            <h2>{status.provider}</h2>
-            <ul className="sy-facts" aria-label="Summary">
+            <h2>{zh
+              ? status.provider === 'Microsoft Defender' ? 'Microsoft Defender'
+                : status.provider === 'XProtect + Gatekeeper' ? 'XProtect + Gatekeeper'
+                  : status.provider === 'Unknown' ? '未知' : status.provider
+              : status.provider}</h2>
+            <ul className="sy-facts" aria-label={t('summary')}>
               {facts.map((f) => (
                 <li key={f.label} className={`is-${f.state}`}>
                   <i />
@@ -228,12 +259,11 @@ export default function Protection() {
               ))}
             </ul>
             <p>
-              Cleanly does not replace your antivirus. It checks that the protection built into your system is switched on and up to date,
-              and tells you plainly when something is off.
+              {t('protectionParagraph')}
             </p>
             <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
               {loading ? <span className="spinner" /> : <Icon name="history" />}
-              {loading ? 'Checking' : 'Check again'}
+              {loading ? t('checking') : t('checkAgain')}
             </button>
           </div>
         </div>
@@ -241,9 +271,9 @@ export default function Protection() {
 
       <section className="card-w panel rise" style={{ animationDelay: '0.12s' }}>
         <div className="sy-sec-head">
-          <h2>Status</h2>
+          <h2>{t('protectionStatus')}</h2>
           <span className="grow" />
-          <span className={`sy-count${issues ? ' sy-count-warn' : ''}`}>{issues === 0 ? 'All good' : `${issues} to look at`}</span>
+          <span className={`sy-count${issues ? ' sy-count-warn' : ''}`}>{issues === 0 ? t('allGood') : `${issues} ${t('lookAtCount')}`}</span>
         </div>
         <div className="list sy-status">
           {rows.map((r) => (
@@ -266,13 +296,13 @@ export default function Protection() {
       {status.notes.length > 0 && (
         <section className="card-w panel rise" style={{ animationDelay: '0.18s' }}>
           <div className="sy-sec-head">
-            <h2>Notes</h2>
+            <h2>{t('notes')}</h2>
           </div>
           <ul className="sy-notes">
             {status.notes.map((n, i) => (
               <li key={i}>
                 <Icon name="spark" />
-                <span>{n}</span>
+                <span>{zh ? zhProtectionText(n) : n}</span>
               </li>
             ))}
           </ul>

@@ -7,6 +7,7 @@ import { formatBytes, shortPath, splitBytes, sum, timeAgo } from '../lib/format'
 import { useFileIcons } from '../lib/useFileIcons';
 import { driveOf, useStore } from '../state';
 import './files.css';
+import { getLocale, t } from '../i18n';
 
 type Filter = 'all' | 'video' | 'archive' | 'disk-image' | 'installer' | 'other';
 type Sort = 'size' | 'oldest';
@@ -19,6 +20,12 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'installer', label: 'Installers' },
   { id: 'other', label: 'Other' },
 ];
+
+function filterLabel(id: Filter): string {
+  if (getLocale() !== 'zh-CN') return FILTERS.find((f) => f.id === id)?.label ?? id;
+  const labels: Record<Filter, string> = { all: '全部', video: '视频', archive: '压缩包', 'disk-image': '磁盘映像', installer: '安装包', other: '其他' };
+  return labels[id];
+}
 
 const KIND_ICON: Record<LargeFile['kind'], IconName> = {
   video: 'video',
@@ -177,8 +184,10 @@ export default function LargeFiles() {
   return (
     <div className="screen">
       <ScreenHead
-        title="Large Files"
-        sub={`Files over ${settings ? formatBytes(settings.largeFileMinMb * MB) : '…'} that you may have forgotten${otherDrives ? ', on every drive' : ''}. Anything you remove goes to the Trash.`}
+        title={t('largeFiles')}
+        sub={getLocale() === 'zh-CN'
+          ? `超过 ${settings ? formatBytes(settings.largeFileMinMb * MB) : '…'} 的文件；移除后会进入回收站。`
+          : `Files over ${settings ? formatBytes(settings.largeFileMinMb * MB) : '…'} that you may have forgotten${otherDrives ? ', on every drive' : ''}. Anything you remove goes to the Trash.`}
       >
         {files && files.length > 0 && (
           <div className="fx-stat">
@@ -191,16 +200,16 @@ export default function LargeFiles() {
         )}
         <button type="button" className="btn small" onClick={() => void load(true)} disabled={loading || trashing || min === null}>
           {loading ? <span className="spinner" /> : <Icon name="scan" />}
-          {loading ? 'Searching' : 'Rescan'}
+          {loading ? t('search') : t('rescan')}
         </button>
       </ScreenHead>
 
       {!files && (
         <section className="card-w rise">
           {failed ? (
-            <Empty icon="warning" title="Search didn't finish" text="Something got in the way. Give it another try.">
+            <Empty icon="warning" title={getLocale() === 'zh-CN' ? '搜索未完成' : "Search didn't finish"} text={getLocale() === 'zh-CN' ? '发生阻断，请再试一次。' : 'Something got in the way. Give it another try.'}>
               <button type="button" className="btn primary" onClick={() => void load(true)}>
-                Try again
+                {t('tryAgain')}
               </button>
             </Empty>
           ) : (
@@ -208,7 +217,7 @@ export default function LargeFiles() {
               <span className="orb">
                 <Icon name="file" />
               </span>
-              <h3>Looking for big files</h3>
+              <h3>{t('lookingForBigFiles')}</h3>
               <p>{prog?.phase ?? (otherDrives ? 'Checking your home folder and your other drives.' : 'Checking Downloads, Desktop, Documents, Movies and more.')}</p>
               <Progress value={prog && prog.total > 0 ? prog.done / prog.total : undefined} />
               {prog?.current && <div className="cur">{shortPath(prog.current, home)}</div>}
@@ -219,7 +228,7 @@ export default function LargeFiles() {
 
       {files && files.length === 0 && (
         <section className="card-w rise">
-          <Empty icon="check" title="No large files" text="Nothing above your size limit. You can lower it in Settings." />
+          <Empty icon="check" title={t('noLargeFiles')} text={getLocale() === 'zh-CN' ? '没有超过当前大小限制的文件。可以在设置中调整。' : 'Nothing above your size limit. You can lower it in Settings.'} />
         </section>
       )}
 
@@ -235,18 +244,18 @@ export default function LargeFiles() {
                 disabled={f.id !== 'all' && counts[f.id] === 0}
                 onClick={() => setFilter(f.id)}
               >
-                {f.label}
+                {filterLabel(f.id)}
                 <i>{counts[f.id]}</i>
               </button>
             ))}
             <span className="grow" />
             <Segmented<Sort>
-              label="Sort files"
+              label={t('sortApps')}
               value={sort}
               onChange={setSort}
               options={[
-                { value: 'size', label: 'Size' },
-                { value: 'oldest', label: 'Oldest' },
+                { value: 'size', label: t('size') },
+                { value: 'oldest', label: t('oldest') },
               ]}
             />
           </div>
@@ -260,17 +269,17 @@ export default function LargeFiles() {
               </div>
             )}
             <div className="fx-panel-head">
-              <h2>{FILTERS.find((f) => f.id === filter)?.label}</h2>
+              <h2>{filterLabel(filter)}</h2>
               <span className="fx-count">
                 {shown.length} · {formatBytes(sum(shown.map((f) => f.size)))}
               </span>
               <span className="grow" />
               <button type="button" className="fx-link" onClick={toggleShown} disabled={!shown.length || trashing}>
-                {shownAllOn ? 'Select none' : 'Select all'}
+                {shownAllOn ? t('selectNone') : t('selectAll')}
               </button>
             </div>
             {shown.length === 0 ? (
-              <Empty icon="search" title="Nothing in this group" />
+              <Empty icon="search" title={getLocale() === 'zh-CN' ? '此分类中没有文件' : 'Nothing in this group'} />
             ) : (
               <div className="list fx-list">
                 {shown.map((f) => {
@@ -311,8 +320,8 @@ export default function LargeFiles() {
                       <button
                         type="button"
                         className="icon-btn"
-                        title="Show in folder"
-                        aria-label={`Show ${f.name} in folder`}
+                        title={t('showInFolder')}
+                        aria-label={getLocale() === 'zh-CN' ? `在文件夹中显示 ${f.name}` : `Show ${f.name} in folder`}
                         onClick={(e) => {
                           e.preventDefault();
                           reveal(f.path);
@@ -329,21 +338,23 @@ export default function LargeFiles() {
 
           {chosen.length > 0 &&
             (confirming ? (
-              <div className="fx-dock" role="alertdialog" aria-label="Confirm move to Trash">
+              <div className="fx-dock" role="alertdialog" aria-label={getLocale() === 'zh-CN' ? '确认移到回收站' : 'Confirm move to Trash'}>
                 <span className="chip-ico">
                   <Icon name="trash" />
                 </span>
                 <div className="grow">
                   <div className="fx-dock-q">
-                    Move {chosen.length} {chosen.length === 1 ? 'file' : 'files'} ({formatBytes(chosenSize)}) to Trash?
+                    {getLocale() === 'zh-CN'
+                      ? `将 ${chosen.length} 个文件（${formatBytes(chosenSize)}）移到回收站？`
+                      : `Move ${chosen.length} ${chosen.length === 1 ? 'file' : 'files'} (${formatBytes(chosenSize)}) to Trash?`}
                   </div>
-                  <div className="fx-dock-note">You can restore them from the Trash until you empty it.</div>
+                  <div className="fx-dock-note">{getLocale() === 'zh-CN' ? '清空回收站前可从回收站恢复。' : 'You can restore them from the Trash until you empty it.'}</div>
                 </div>
                 <button type="button" className="btn ghost" onClick={() => setConfirming(false)}>
-                  Cancel
+                  {t('cancel')}
                 </button>
                 <button type="button" className="btn primary" onClick={() => void trash()} autoFocus>
-                  Move to Trash
+                  {t('moveToTrash')}
                 </button>
               </div>
             ) : (

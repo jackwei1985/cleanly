@@ -6,13 +6,14 @@ import { Icon } from '../components/Icon';
 import { CleanButton, ScreenHead, Segmented, Toggle } from '../components/ui';
 import { useStore } from '../state';
 import './support.css';
+import { getLocale, t } from '../i18n';
 
 type Kind = FeedbackPayload['kind'];
 
 const MIN_LEN = 3;
 const MAX_LEN = 2000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const RATING_LABELS = ['Not great', 'Could be better', 'It is okay', 'Pretty good', 'Love it'];
+const RATING_LABELS = ['很差', '还可以更好', '一般', '很好', '非常喜欢'];
 const PLACEHOLDERS: Record<Kind, string> = {
   idea: 'What would make Cleanly better for you?',
   bug: 'What happened, and what did you expect instead?',
@@ -40,6 +41,8 @@ function Star() {
 
 function StarRating({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
   const [hover, setHover] = useState<number | null>(null);
+  const zh = getLocale() === 'zh-CN';
+  const labels = zh ? RATING_LABELS : ['Not great', 'Could be better', 'It is okay', 'Pretty good', 'Love it'];
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const shown = hover ?? value ?? 0;
 
@@ -69,7 +72,7 @@ function StarRating({ value, onChange }: { value: number | null; onChange: (v: n
 
   return (
     <div className="fb-rate">
-      <div className="fb-stars" role="radiogroup" aria-label="Rating" onMouseLeave={() => setHover(null)}>
+      <div className="fb-stars" role="radiogroup" aria-label={getLocale() === 'zh-CN' ? '评分' : 'Rating'} onMouseLeave={() => setHover(null)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
             key={n}
@@ -79,7 +82,7 @@ function StarRating({ value, onChange }: { value: number | null; onChange: (v: n
             type="button"
             role="radio"
             aria-checked={value === n}
-            aria-label={`${n} ${n === 1 ? 'star' : 'stars'}, ${RATING_LABELS[n - 1]}`}
+            aria-label={`${n} ${zh ? '颗星' : n === 1 ? 'star' : 'stars'}, ${labels[n - 1]}`}
             tabIndex={(value ?? 1) === n ? 0 : -1}
             className={`fb-star${shown >= n ? ' lit' : ''}`}
             onMouseEnter={() => setHover(n)}
@@ -91,7 +94,7 @@ function StarRating({ value, onChange }: { value: number | null; onChange: (v: n
         ))}
       </div>
       <span className="fb-rate-label" aria-hidden="true">
-        {shown ? RATING_LABELS[shown - 1] : 'Optional'}
+        {shown ? labels[shown - 1] : (zh ? '可选' : 'Optional')}
       </span>
     </div>
   );
@@ -99,6 +102,7 @@ function StarRating({ value, onChange }: { value: number | null; onChange: (v: n
 
 export default function Feedback() {
   const { system, toast } = useStore();
+  const zh = getLocale() === 'zh-CN';
   const [kind, setKind] = useState<Kind>('idea');
   const [rating, setRating] = useState<number | null>(null);
   const [message, setMessage] = useState('');
@@ -158,51 +162,55 @@ export default function Feedback() {
 
   return (
     <div className="screen">
-      <ScreenHead title="Tell us anything" sub="Ideas, bugs, or a kind word. Every message is read, and it shapes what comes next." />
+      <ScreenHead title={t('sendFeedbackTitle')} sub={t('sendFeedbackSub')} />
 
       <div className="fb-grid">
         {result ? (
-          <section className="card-w fb-done rise" aria-label="Feedback sent">
+          <section className="card-w fb-done rise" aria-label={zh ? '反馈已发送' : 'Feedback sent'}>
             <div className="sp-state" role="status">
               <span className={`sp-badge${result.via === 'email' ? '' : ' mint'}`}>
                 <Icon name={result.via === 'email' ? 'mail' : 'check'} />
               </span>
-              <h3>{DONE_TITLES[result.via]}</h3>
+              <h3>{zh
+                ? result.via === 'endpoint' ? '已发送，谢谢！'
+                  : result.via === 'email' ? '邮件应用已打开，消息已准备好'
+                    : '已保存在此电脑，谢谢！'
+                : DONE_TITLES[result.via]}</h3>
               {result.message && <p>{result.message}</p>}
               <div className="row-btns">
                 <button type="button" className="btn" onClick={reset}>
                   <Icon name="plus" />
-                  Send another
+                  {zh ? '再发送一条' : 'Send another'}
                 </button>
               </div>
             </div>
           </section>
         ) : (
-          <section className="card-w fb-form rise" style={{ animationDelay: '0.06s' }} aria-label="Feedback form">
+          <section className="card-w fb-form rise" style={{ animationDelay: '0.06s' }} aria-label={zh ? '反馈表单' : 'Feedback form'}>
             <div className="sp-section">
               <div className="sp-section-head">
-                <b>What is it about?</b>
+                <b>{zh ? '反馈类型' : 'What is it about?'}</b>
                 <Segmented
-                  label="Feedback type"
+                  label={zh ? '反馈类型' : 'Feedback type'}
                   value={kind}
                   onChange={changeKind}
                   options={[
-                    { value: 'idea', label: 'Idea' },
-                    { value: 'bug', label: 'Bug' },
-                    { value: 'love', label: 'Love' },
+                    { value: 'idea', label: getLocale() === 'zh-CN' ? '建议' : 'Idea' },
+                    { value: 'bug', label: getLocale() === 'zh-CN' ? '问题' : 'Bug' },
+                    { value: 'love', label: getLocale() === 'zh-CN' ? '喜欢' : 'Love' },
                   ]}
                 />
               </div>
             </div>
 
             <div className="sp-section">
-              <b style={{ fontSize: 14, fontWeight: 600 }}>How is Cleanly working for you?</b>
+              <b style={{ fontSize: 14, fontWeight: 600 }}>{zh ? 'Cleanly 的使用体验如何？' : 'How is Cleanly working for you?'}</b>
               <StarRating value={rating} onChange={setRating} />
             </div>
 
             <label className="field">
               <span className="sp-section-head">
-                <span>Message</span>
+                <span>{t('messageLabel')}</span>
                 <span className={`sp-count${message.length > MAX_LEN - 100 ? ' near' : ''}`}>{`${message.length}/${MAX_LEN}`}</span>
               </span>
               <textarea
@@ -210,7 +218,9 @@ export default function Feedback() {
                 value={message}
                 maxLength={MAX_LEN}
                 rows={5}
-                placeholder={PLACEHOLDERS[kind]}
+                placeholder={getLocale() === 'zh-CN'
+                  ? kind === 'bug' ? '发生了什么？你原本期望什么结果？' : kind === 'love' ? '你喜欢 Cleanly 的哪些方面？' : '什么会让 Cleanly 更适合你？'
+                  : PLACEHOLDERS[kind]}
                 aria-describedby="fb-msg-hint"
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyDown={(e) => {
@@ -218,25 +228,27 @@ export default function Feedback() {
                 }}
               />
               <span id="fb-msg-hint" className="sp-hint">
-                {tooShort && message.length > 0 ? `A few more characters, please (at least ${MIN_LEN})` : 'Ctrl + Enter to send'}
+                {tooShort && message.length > 0
+                  ? (zh ? `请再多写几个字符（至少 ${MIN_LEN} 个）` : `A few more characters, please (at least ${MIN_LEN})`)
+                  : (zh ? 'Ctrl + Enter 发送' : 'Ctrl + Enter to send')}
               </span>
             </label>
 
             <label className="field">
-              <span>Email (optional, only if you want a reply)</span>
+              <span>{t('emailOptional')}</span>
               <input
                 className="input"
                 type="email"
                 value={email}
                 maxLength={120}
-                placeholder="you@example.com"
+                placeholder={getLocale() === 'zh-CN' ? 'your@example.com' : 'you@example.com'}
                 aria-invalid={emailBad}
                 aria-describedby={emailBad ? 'fb-email-hint' : undefined}
                 onChange={(e) => setEmail(e.target.value)}
               />
               {emailBad && (
                 <span id="fb-email-hint" className="sp-hint err">
-                  That email does not look right
+                  {zh ? '电子邮件地址格式似乎不正确' : 'That email does not look right'}
                 </span>
               )}
             </label>
@@ -244,11 +256,11 @@ export default function Feedback() {
             <div className="sp-section">
               <div className="fb-switch">
                 <div className="grow">
-                  <b>Include system info</b>
+                  <b>{t('includeSystemInfo')}</b>
                   <span>Helps us reproduce bugs. Nothing else from your computer is sent.</span>
                 </div>
                 <Toggle
-                  label="Include system info"
+                  label={zh ? '包含系统信息' : 'Include system info'}
                   checked={includeSys}
                   onChange={(v) => {
                     setIncludeSys(v);
@@ -257,7 +269,7 @@ export default function Feedback() {
                 />
               </div>
               {includeSys && (
-                <pre className="fb-sys" aria-label="System info that will be included">
+                <pre className="fb-sys" aria-label={getLocale() === 'zh-CN' ? '将包含的系统信息' : 'System info that will be included'}>
                   {sysLines.length
                     ? sysLines.map(([k, v]) => (
                         <span key={k}>
@@ -266,40 +278,47 @@ export default function Feedback() {
                           {'\n'}
                         </span>
                       ))
-                    : 'System details are still loading.'}
+                    : (zh ? '系统详情仍在加载。' : 'System details are still loading.')}
                 </pre>
               )}
             </div>
 
             <div className="sp-actions">
-              <CleanButton icon="chat" label="Send" sub={kind === 'bug' ? 'Bug report' : kind === 'love' ? 'Kind words' : 'Idea'} busy={sending} disabled={!canSend} onClick={() => void send()} />
-              {tooShort && <span className="sp-hint">Write at least {MIN_LEN} characters to send.</span>}
+              <CleanButton
+                icon="chat"
+                label={zh ? '发送' : 'Send'}
+                sub={kind === 'bug' ? (zh ? '错误报告' : 'Bug report') : kind === 'love' ? (zh ? '鼓励的话' : 'Kind words') : (zh ? '建议' : 'Idea')}
+                busy={sending}
+                disabled={!canSend}
+                onClick={() => void send()}
+              />
+              {tooShort && <span className="sp-hint">{zh ? `请至少写 ${MIN_LEN} 个字符再发送。` : `Write at least ${MIN_LEN} characters to send.`}</span>}
             </div>
           </section>
         )}
 
-        <aside className="card-w fb-aside rise" style={{ animationDelay: '0.12s' }} aria-label="How feedback is handled">
+        <aside className="card-w fb-aside rise" style={{ animationDelay: '0.12s' }} aria-label={zh ? '反馈处理方式' : 'How feedback is handled'}>
           <div className="sp-plume">
             <Flow mode="plume" calm={!!result} pulse={result ? 1 : 0} />
           </div>
           <span className="eyebrow">
             <span className="dot" />
-            READ BY A HUMAN
+            {zh ? '人工阅读' : 'READ BY A HUMAN'}
           </span>
-          <h3>Your words shape the next update</h3>
-          <p>Cleanly is built independently. Short notes are welcome, and bug reports with steps are gold.</p>
+          <h3>{zh ? '你的意见会影响下一次更新' : 'Your words shape the next update'}</h3>
+          <p>{zh ? 'Cleanly 是独立开发的。简短反馈也很欢迎，附带复现步骤的错误报告尤其有用。' : 'Cleanly is built independently. Short notes are welcome, and bug reports with steps are gold.'}</p>
           <ul>
             <li>
               <Icon name="lock" />
-              Only what you see on this page is sent.
+              {zh ? '只会发送此页面中显示的内容。' : 'Only what you see on this page is sent.'}
             </li>
             <li>
               <Icon name="shield" />
-              No files, folder names or scan results are attached.
+              {zh ? '不会附加文件、文件夹名称或扫描结果。' : 'No files, folder names or scan results are attached.'}
             </li>
             <li>
               <Icon name="mail" />
-              Leave an email if you would like a reply.
+              {zh ? '如需回复，请留下电子邮件。' : 'Leave an email if you would like a reply.'}
             </li>
           </ul>
         </aside>

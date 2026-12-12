@@ -7,6 +7,7 @@ import { formatBytes, sum, timeAgo } from '../lib/format';
 import { useFileIcons } from '../lib/useFileIcons';
 import { useStore } from '../state';
 import './system.css';
+import { getLocale, t } from '../i18n';
 
 type Sort = 'name' | 'size' | 'used';
 
@@ -51,6 +52,7 @@ function AppIcon({ app, src }: { app: InstalledApp; src?: string }) {
 
 export default function Apps() {
   const { toast, refreshDisk } = useStore();
+  const zh = getLocale() === 'zh-CN';
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -119,14 +121,14 @@ export default function Apps() {
 
   return (
     <div className="screen sy-screen">
-      <ScreenHead title="Applications" sub="Everything installed on this computer. Remove what you no longer use with the app's own uninstaller.">
+      <ScreenHead title={t('applications')} sub={getLocale() === 'zh-CN' ? '此电脑上安装的所有应用。卸载时使用应用自带的卸载程序。' : 'Everything installed on this computer. Remove what you no longer use with the app\'s own uninstaller.'}>
         {apps && (
           <div className="sy-head-meta">
-            <b>{apps.length}</b> apps
+            <b>{apps.length}</b> {zh ? '个应用' : 'apps'}
             {total > 0 && (
               <>
                 <span>·</span>
-                <b>{formatBytes(total)}</b> in total
+                <b>{formatBytes(total)}</b> {zh ? '合计' : 'in total'}
               </>
             )}
           </div>
@@ -139,20 +141,20 @@ export default function Apps() {
           <input
             className="input"
             type="search"
-            placeholder="Search by name or publisher"
+            placeholder={t('searchApps')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search apps"
+            aria-label={t('searchApps')}
           />
         </label>
         <Segmented<Sort>
-          label="Sort apps"
+          label={t('sortApps')}
           value={sort}
           onChange={setSort}
           options={[
-            { value: 'name', label: 'Name' },
-            { value: 'size', label: 'Size' },
-            { value: 'used', label: 'Last used' },
+            { value: 'name', label: t('name') },
+            { value: 'size', label: t('size') },
+            { value: 'used', label: t('lastUsed') },
           ]}
         />
       </div>
@@ -161,26 +163,26 @@ export default function Apps() {
         {loading && !apps ? (
           <div className="sy-center">
             <span className="spinner" />
-            Gathering your apps
+            {zh ? '正在获取应用列表' : 'Gathering your apps'}
           </div>
         ) : failed && !apps ? (
-          <Empty icon="warning" title="Could not list your apps" text="Something blocked the check. Try again in a moment.">
+          <Empty icon="warning" title={zh ? '无法列出应用' : 'Could not list your apps'} text={zh ? '发生阻断，请稍后再试。' : 'Something blocked the check. Try again in a moment.'}>
             <button type="button" className="btn" onClick={() => void load()}>
-              Try again
+              {t('tryAgain')}
             </button>
           </Empty>
         ) : shown.length === 0 ? (
           <Empty
             icon={query ? 'search' : 'apps'}
-            title={query ? 'No matches' : 'No apps found'}
-            text={query ? `Nothing matches "${query.trim()}".` : 'We could not find installed apps on this computer.'}
+            title={query ? t('noMatches') : t('noAppsFound')}
+            text={query ? (zh ? `没有匹配“${query.trim()}”的内容。` : `Nothing matches "${query.trim()}".`) : (zh ? '无法在此电脑上找到已安装的应用。' : 'We could not find installed apps on this computer.')}
           />
         ) : (
           <>
             {query.trim() && (
               <div className="sy-sec-head">
                 <span className="sy-count">
-                  {shown.length} of {apps?.length ?? 0} apps
+                  {shown.length} / {apps?.length ?? 0} {zh ? '个应用' : 'apps'}
                 </span>
               </div>
             )}
@@ -191,27 +193,27 @@ export default function Apps() {
                   <div className="grow">
                     <div className="title">{app.name}</div>
                     <div className="sub">
-                      {[app.publisher, app.version && `v${app.version}`].filter(Boolean).join(' · ') || 'Unknown publisher'}
+                      {[app.publisher, app.version && `v${app.version}`].filter(Boolean).join(' · ') || t('unknownPublisher')}
                     </div>
                   </div>
                   <div className="sy-meta">
                     <span className="size">{app.size ? formatBytes(app.size) : '—'}</span>
-                    {app.lastUsed ? <small>Used {timeAgo(app.lastUsed)}</small> : null}
+                    {app.lastUsed ? <small>{zh ? '最近使用' : 'Used'} {timeAgo(app.lastUsed)}</small> : null}
                   </div>
                   <div className="sy-act">
                     {busy === app.id ? (
                       <span className="sy-lock">
                         <span className="spinner" />
-                        Starting uninstaller
+                        {zh ? '正在启动卸载程序' : 'Starting uninstaller'}
                       </span>
                     ) : confirming === app.id ? (
                       <div className="sy-confirm">
-                        <span>Uninstall?</span>
+                        <span>{zh ? '确定卸载？' : 'Uninstall?'}</span>
                         <button type="button" className="btn small ghost" onClick={() => setConfirming(null)}>
-                          Cancel
+                          {t('cancel')}
                         </button>
                         <button type="button" className="btn small danger" onClick={() => void uninstall(app)}>
-                          Uninstall
+                          {t('uninstall')}
                         </button>
                       </div>
                     ) : app.canUninstall ? (
@@ -222,12 +224,12 @@ export default function Apps() {
                         onClick={() => setConfirming(app.id)}
                       >
                         <Icon name="trash" />
-                        Uninstall
+                        {t('uninstall')}
                       </button>
                     ) : (
-                      <span className="sy-lock" title="This app is part of the system or managed elsewhere">
+                      <span className="sy-lock" title={zh ? '此应用属于系统或由其他管理程序管理' : 'This app is part of the system or managed elsewhere'}>
                         <Icon name="lock" />
-                        Built in
+                        {zh ? '内置应用' : 'Built in'}
                       </span>
                     )}
                   </div>

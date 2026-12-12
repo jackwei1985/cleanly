@@ -1,3 +1,5 @@
+import { getLocale } from '../i18n';
+
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 /** 1536 -> { value: '1.5', unit: 'KB' } */
@@ -19,9 +21,10 @@ export function formatBytes(bytes: number): string {
 }
 
 export function timeAgo(ms: number | null | undefined, now = Date.now()): string {
-  if (!ms) return 'never';
+  const chinese = getLocale() === 'zh-CN';
+  if (!ms) return chinese ? '从未' : 'never';
   const s = Math.max(0, (now - ms) / 1000);
-  if (s < 60) return 'just now';
+  if (s < 60) return chinese ? '刚刚' : 'just now';
   const steps: [number, string][] = [
     [60, 'minute'],
     [60, 'hour'],
@@ -36,12 +39,20 @@ export function timeAgo(ms: number | null | undefined, now = Date.now()): string
     label = steps[i][1];
   }
   const n = Math.floor(v);
+  if (chinese) {
+    const zhLabel = { minute: '分钟', hour: '小时', day: '天', month: '个月', year: '年' }[label];
+    return `${n}${zhLabel}前`;
+  }
   return `${n} ${label}${n === 1 ? '' : 's'} ago`;
 }
 
 export function formatDate(ms: number | null | undefined): string {
   if (!ms) return '—';
-  return new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return new Date(ms).toLocaleDateString(getLocale() === 'zh-CN' ? 'zh-CN' : 'en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
 }
 
 /** Replace the home directory with ~ and keep long paths readable. */

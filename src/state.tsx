@@ -11,6 +11,7 @@ import type {
 } from '../shared/types';
 import { api } from './api';
 import { sum } from './lib/format';
+import { setLocale, type Locale } from './i18n';
 
 export type Screen =
   | 'scan' | 'cleanup' | 'protection' | 'speed' | 'apps'
@@ -34,6 +35,7 @@ interface Store {
   settings: Settings | null;
   /** the appearance actually on screen: settings.theme with 'system' resolved; mirrored on <html data-theme> */
   theme: ResolvedTheme;
+  locale: Locale;
 
   junk: JunkCategory[] | null;
   /** map of the home folder (same as spaceMaps['']) */
@@ -219,9 +221,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const pref = settings?.theme ?? 'system';
   const theme: ResolvedTheme = pref === 'system' ? (systemDark ? 'dark' : 'light') : pref;
+  const locale: Locale = settings?.language === 'system'
+    ? (/^zh\b/i.test(navigator.language) ? 'zh-CN' : 'en')
+    : settings?.language === 'zh-CN' ? 'zh-CN' : 'en';
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    setLocale(locale);
+  }, [theme, locale]);
 
   const spaces = spaceMaps[''] ?? null;
   const spacesScanning = spacesBusy.includes('');
@@ -237,6 +243,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     disks,
     settings,
     theme,
+    locale,
     junk,
     spaces,
     spacesScanning,
