@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import type { AiAdvice, AiContext, AiProvider } from '../../shared/types';
+import type { AiContext, AiProvider } from '../../shared/types';
 import { api } from '../api';
 import { Icon } from '../components/Icon';
 import { ScreenHead, Segmented } from '../components/ui';
@@ -9,14 +9,12 @@ import './system.css';
 import './support.css';
 import { getLocale, t } from '../i18n';
 
-type NewMsg = { role: 'user'; text: string } | { role: 'ai'; advice: AiAdvice } | { role: 'err'; text: string };
-type Msg = NewMsg & { id: number };
-
 type LargeCtx = NonNullable<AiContext['largeFiles']>;
 
 const PROVIDERS: Record<AiProvider, { name: string; keyUrl: string; placeholder: string }> = {
   claude: { name: 'Claude', keyUrl: 'https://console.anthropic.com/settings/keys', placeholder: 'sk-ant-...' },
   chatgpt: { name: 'ChatGPT', keyUrl: 'https://platform.openai.com/api-keys', placeholder: 'sk-...' },
+  deepseek: { name: 'DeepSeek', keyUrl: 'https://platform.deepseek.com/api_keys', placeholder: 'sk-...' },
 };
 
 const SUGGESTIONS = ['What can I safely delete?', 'Why is my disk so full?', "Which large files haven't I used in a year?"];
@@ -97,11 +95,23 @@ function KeySetup({ provider }: { provider: AiProvider }) {
 }
 
 export default function Assistant() {
-  const { settings, updateSettings, junk, spaces, disk, system, toast, go, refreshDisk } = useStore();
+  const {
+    settings,
+    updateSettings,
+    junk,
+    spaces,
+    disk,
+    system,
+    toast,
+    go,
+    refreshDisk,
+    assistantMessages: messages,
+    assistantAsking: asking,
+    addAssistantMessage,
+    setAssistantAsking,
+  } = useStore();
   const zh = getLocale() === 'zh-CN';
-  const [messages, setMessages] = useState<Msg[]>([]);
   const [text, setText] = useState('');
-  const [asking, setAsking] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [largeFiles, setLargeFiles] = useState<LargeCtx | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -109,10 +119,15 @@ export default function Assistant() {
   const [trashed, setTrashed] = useState<Set<string>>(() => new Set());
   const endRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
-  const nextId = useRef(1);
 
   const provider = settings?.aiProvider ?? 'claude';
-  const hasKey = settings ? (provider === 'claude' ? settings.hasClaudeKey : settings.hasOpenAiKey) : false;
+  const hasKey = settings
+    ? provider === 'claude'
+      ? settings.hasClaudeKey
+      : provider === 'chatgpt'
+        ? settings.hasOpenAiKey
+        : settings.hasDeepSeekKey
+    : false;
   const ready = !!settings && hasKey;
 
   useEffect(() => {
@@ -138,24 +153,27 @@ export default function Assistant() {
     }
   };
 
-  const getLargeFiles = async (): Promise<LargeCtx> => {
-    if (largeFiles) return largeFiles;
-    try {
-      const found = await api.scanLargeFiles(LARGE_MIN);
-      const ctx = [...found]
-        .sort((a, b) => b.size - a.size)
-        .slice(0, 60)
-        .map((f) => ({ path: f.path, size: f.size, modified: f.modified }));
-      setLargeFiles(ctx);
-      return ctx;
-    } catch {
-      return [];
-    }
-  };
+  const largeFilesScan = useRef<Promise<void> | null>(null);
 
-  const push = (m: NewMsg) => {
-    const id = nextId.current++;
-    setMessages((prev) => [...prev, { ...m, id }]);
+  const startLargeFilesScan = () => {
+    if (largeFiles !== null || largeFilesScan.current) return;
+    const scan = Promise.resolve()
+      .then(() => api.scanLargeFiles(LARGE_MIN))
+      .then((found) => {
+        setLargeFiles(
+          [...found]
+            .sort((a, b) => b.size - a.size)
+            .slice(0, 60)
+            .map((f) => ({ path: f.path, size: f.size, modified: f.modified })),
+        );
+      })
+      .catch((e) => {
+        toast(e instanceof Error ? e.message : 'Could not scan large files', 'err');
+      })
+      .finally(() => {
+        largeFilesScan.current = null;
+      });
+    largeFilesScan.current = scan;
   };
 
   const send = async (raw: string) => {
@@ -166,23 +184,24 @@ export default function Assistant() {
       return;
     }
     setText('');
-    push({ role: 'user', text: q });
-    setAsking(true);
+    addAssistantMessage({ role: 'user', text: q });
+    setAssistantAsking(true);
     try {
+      startLargeFilesScan();
       const context: AiContext = {
         junk: (junk ?? []).filter((j) => j.size > 0).map((j) => ({ name: j.name, size: j.size, locations: j.locations })),
         spaces: (spaces?.children ?? []).slice(0, 40).map((c) => ({ name: c.name, size: c.size })),
         disk: disk ? { total: disk.total, free: disk.free } : undefined,
-        largeFiles: await getLargeFiles(),
+        largeFiles: largeFiles ?? [],
       };
       const advice = await api.askAi(q, context);
-      push({ role: 'ai', advice });
+      addAssistantMessage({ role: 'ai', advice });
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'The assistant could not answer';
-      push({ role: 'err', text: msg });
+      addAssistantMessage({ role: 'err', text: msg });
       toast(msg, 'err');
     } finally {
-      setAsking(false);
+      setAssistantAsking(false);
     }
   };
 
@@ -240,6 +259,7 @@ export default function Assistant() {
               options={[
                 { value: 'claude', label: 'Claude' },
                 { value: 'chatgpt', label: 'ChatGPT' },
+                { value: 'deepseek', label: 'DeepSeek' },
               ]}
             />
           </div>

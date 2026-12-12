@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type {
+  AiAdvice,
   AiProvider,
   CleanResult,
   DiskInfo,
@@ -24,9 +25,21 @@ export interface Toast {
   kind: 'ok' | 'err';
 }
 
+export type AssistantMessageInput =
+  | { role: 'user'; text: string }
+  | { role: 'ai'; advice: AiAdvice }
+  | { role: 'err'; text: string };
+
+export type AssistantMessage = AssistantMessageInput & { id: number };
+
 interface Store {
   screen: Screen;
   go: (s: Screen) => void;
+
+  assistantMessages: AssistantMessage[];
+  assistantAsking: boolean;
+  addAssistantMessage: (message: AssistantMessageInput) => void;
+  setAssistantAsking: (asking: boolean) => void;
 
   system: SystemInfo | null;
   disk: DiskInfo | null;
@@ -67,7 +80,7 @@ interface Store {
   cleanJunk: (ids: string[]) => Promise<CleanResult | null>;
   /** reloads the system disk and the drive list */
   refreshDisk: () => Promise<void>;
-  updateSettings: (patch: Partial<Omit<Settings, 'hasClaudeKey' | 'hasOpenAiKey'>>) => Promise<void>;
+  updateSettings: (patch: Partial<Omit<Settings, 'hasClaudeKey' | 'hasOpenAiKey' | 'hasDeepSeekKey'>>) => Promise<void>;
   setApiKey: (provider: AiProvider, key: string | null) => Promise<void>;
 
   toasts: Toast[];
@@ -84,6 +97,8 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [screen, setScreen] = useState<Screen>('scan');
+  const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([]);
+  const [assistantAsking, setAssistantAsking] = useState(false);
   const [system, setSystem] = useState<SystemInfo | null>(null);
   const [disk, setDisk] = useState<DiskInfo | null>(null);
   const [disks, setDisks] = useState<DiskInfo[] | null>(null);
@@ -103,11 +118,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const scanRef = useRef<Promise<void> | null>(null);
   const spacesRef = useRef(new Map<string, Promise<void>>());
+  const assistantMessageId = useRef(1);
 
   const toast = useCallback((text: string, kind: Toast['kind'] = 'ok') => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t, { id, text, kind }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
+  }, []);
+
+  const addAssistantMessage = useCallback((message: AssistantMessageInput) => {
+    const id = assistantMessageId.current++;
+    setAssistantMessages((messages) => [...messages, { ...message, id }]);
   }, []);
 
   const refreshDisk = useCallback(async () => {
@@ -238,6 +259,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Store = {
     screen,
     go: setScreen,
+    assistantMessages,
+    assistantAsking,
+    addAssistantMessage,
+    setAssistantAsking,
     system,
     disk,
     disks,

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { AiProvider, Background, Language, Settings, Theme } from '../../shared/types';
 
-type StoredSettings = Omit<Settings, 'hasClaudeKey' | 'hasOpenAiKey'>;
+type StoredSettings = Omit<Settings, 'hasClaudeKey' | 'hasOpenAiKey' | 'hasDeepSeekKey'>;
 type StoredKeys = Partial<Record<AiProvider, string>>;
 
 const DEFAULTS: StoredSettings = {
@@ -15,7 +15,7 @@ const DEFAULTS: StoredSettings = {
   confirmBeforeClean: true,
 };
 
-const PROVIDERS: readonly AiProvider[] = ['claude', 'chatgpt'];
+const PROVIDERS: readonly AiProvider[] = ['claude', 'chatgpt', 'deepseek'];
 const BACKGROUNDS: readonly Background[] = ['mist', 'grid', 'dots', 'grain'];
 const THEMES: readonly Theme[] = ['light', 'dark', 'system'];
 const LANGUAGES: readonly Language[] = ['system', 'zh-CN', 'en'];
@@ -86,7 +86,7 @@ function validatePatch(patch: unknown): Partial<StoredSettings> {
         out.confirmBeforeClean = value;
         break;
       default:
-        // hasClaudeKey / hasOpenAiKey and anything else are not writable here.
+        // API key status fields and anything else are not writable here.
         break;
     }
   }
@@ -135,7 +135,12 @@ function encryptionReady(): boolean {
 
 async function toPublic(): Promise<Settings> {
   const [s, keys] = await Promise.all([loadSettings(), loadKeys()]);
-  return { ...s, hasClaudeKey: Boolean(keys.claude), hasOpenAiKey: Boolean(keys.chatgpt) };
+  return {
+    ...s,
+    hasClaudeKey: Boolean(keys.claude),
+    hasOpenAiKey: Boolean(keys.chatgpt),
+    hasDeepSeekKey: Boolean(keys.deepseek),
+  };
 }
 
 export async function getSettings(): Promise<Settings> {
@@ -153,7 +158,8 @@ export async function setSettings(patch: Partial<StoredSettings>): Promise<Setti
 function checkKey(provider: AiProvider, key: string): string {
   const trimmed = key.trim();
   if (trimmed.length < 20 || trimmed.length > 512 || /\s/.test(trimmed)) {
-    throw new Error(`That does not look like a valid ${provider === 'claude' ? 'Claude' : 'OpenAI'} API key.`);
+    const name = provider === 'claude' ? 'Claude' : provider === 'chatgpt' ? 'OpenAI' : 'DeepSeek';
+    throw new Error(`That does not look like a valid ${name} API key.`);
   }
   return trimmed;
 }

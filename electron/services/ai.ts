@@ -1,6 +1,7 @@
 import os from 'node:os';
 import type { AiAdvice, AiContext, AiProvider } from '../../shared/types';
 import { askClaude } from './aiProviders/claude';
+import { askDeepSeek } from './aiProviders/deepseek';
 import { askOpenAi } from './aiProviders/openai';
 import { getApiKey, getSettings } from './settings';
 
@@ -156,7 +157,9 @@ export async function askAi(question: string, context: AiContext): Promise<AiAdv
     throw new Error(
       aiProvider === 'claude'
         ? 'Add your Claude API key in Settings to use the assistant.'
-        : 'Add your ChatGPT (OpenAI) API key in Settings to use the assistant.',
+        : aiProvider === 'chatgpt'
+          ? 'Add your ChatGPT (OpenAI) API key in Settings to use the assistant.'
+          : 'Add your DeepSeek API key in Settings to use the assistant.',
     );
   }
 
@@ -171,6 +174,10 @@ export async function askAi(question: string, context: AiContext): Promise<AiAdv
   ].join('\n');
 
   const req: ProviderRequest = { apiKey, system: SYSTEM_PROMPT, user };
-  const raw = aiProvider === 'claude' ? await askClaude(req) : await askOpenAi(req);
+  const raw = aiProvider === 'claude'
+    ? await askClaude(req)
+    : aiProvider === 'chatgpt'
+      ? await askOpenAi(req)
+      : await askDeepSeek(req);
   return parseAdvice(raw, known, aiProvider);
 }

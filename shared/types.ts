@@ -114,7 +114,7 @@ export interface ProtectionStatus {
   notes: string[];
 }
 
-export type AiProvider = 'claude' | 'chatgpt';
+export type AiProvider = 'claude' | 'chatgpt' | 'deepseek';
 export type Background = 'mist' | 'grid' | 'dots' | 'grain';
 /** 'system' follows the OS light/dark setting live */
 export type Theme = 'light' | 'dark' | 'system';
@@ -124,6 +124,7 @@ export interface Settings {
   aiProvider: AiProvider;
   hasClaudeKey: boolean;
   hasOpenAiKey: boolean;
+  hasDeepSeekKey: boolean;
   background: Background;
   theme: Theme;
   language: Language;
@@ -199,7 +200,7 @@ export interface CleanlyApi {
   uninstallApp(id: string): Promise<{ ok: boolean; message: string }>;
   protection(): Promise<ProtectionStatus>;
   getSettings(): Promise<Settings>;
-  setSettings(patch: Partial<Omit<Settings, 'hasClaudeKey' | 'hasOpenAiKey'>>): Promise<Settings>;
+  setSettings(patch: Partial<Omit<Settings, 'hasClaudeKey' | 'hasOpenAiKey' | 'hasDeepSeekKey'>>): Promise<Settings>;
   setApiKey(provider: AiProvider, key: string | null): Promise<Settings>;
   askAi(question: string, context: AiContext): Promise<AiAdvice>;
   tipsProfile(): Promise<TipsProfile>;

@@ -7,7 +7,7 @@ import { useStore } from '../state';
 import { getLocale, t } from '../i18n';
 import './system.css';
 
-type Patch = Partial<Omit<SettingsData, 'hasClaudeKey' | 'hasOpenAiKey'>>;
+type Patch = Partial<Omit<SettingsData, 'hasClaudeKey' | 'hasOpenAiKey' | 'hasDeepSeekKey'>>;
 
 const BACKGROUNDS: { value: Background; label: string }[] = [
   { value: 'mist', label: 'mist' },
@@ -31,9 +31,10 @@ const LANGUAGES: { value: Language; label: string }[] = [
 const SIZES = ['100', '250', '500', '1000'] as const;
 type SizeOpt = (typeof SIZES)[number];
 
-const PROVIDERS: { id: AiProvider; name: string; keyUrl: string }[] = [
-  { id: 'claude', name: 'Claude', keyUrl: 'https://console.anthropic.com/settings/keys' },
-  { id: 'chatgpt', name: 'ChatGPT', keyUrl: 'https://platform.openai.com/api-keys' },
+const PROVIDERS: { id: AiProvider; name: string; keyUrl: string; keyField: 'hasClaudeKey' | 'hasOpenAiKey' | 'hasDeepSeekKey' }[] = [
+  { id: 'claude', name: 'Claude', keyUrl: 'https://console.anthropic.com/settings/keys', keyField: 'hasClaudeKey' },
+  { id: 'chatgpt', name: 'ChatGPT', keyUrl: 'https://platform.openai.com/api-keys', keyField: 'hasOpenAiKey' },
+  { id: 'deepseek', name: 'DeepSeek', keyUrl: 'https://platform.deepseek.com/api_keys', keyField: 'hasDeepSeekKey' },
 ];
 
 const PLATFORM: Record<string, string> = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' };
@@ -287,7 +288,7 @@ export default function Settings() {
             />
           </div>
           {PROVIDERS.map((p) => (
-            <KeyRow key={p.id} id={p.id} name={p.name} keyUrl={p.keyUrl} has={p.id === 'claude' ? settings.hasClaudeKey : settings.hasOpenAiKey} />
+            <KeyRow key={p.id} id={p.id} name={p.name} keyUrl={p.keyUrl} has={settings[p.keyField]} />
           ))}
           <p className="sy-privacy" style={{ margin: '8px 0 0' }}>
             <Icon name="shield" />

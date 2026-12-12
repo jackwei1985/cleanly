@@ -416,6 +416,7 @@ function initialSettings(): Settings {
     aiProvider: 'claude',
     hasClaudeKey: false,
     hasOpenAiKey: false,
+    hasDeepSeekKey: false,
     background: 'mist',
     theme: 'system',
     language: 'system',
@@ -680,7 +681,11 @@ export function createMockApi(): CleanlyApi {
     async setApiKey(provider, key) {
       await wait(200, 500);
       const has = !!key && key.trim().length > 0;
-      settings = provider === 'claude' ? { ...settings, hasClaudeKey: has } : { ...settings, hasOpenAiKey: has };
+      settings = provider === 'claude'
+        ? { ...settings, hasClaudeKey: has }
+        : provider === 'chatgpt'
+          ? { ...settings, hasOpenAiKey: has }
+          : { ...settings, hasDeepSeekKey: has };
       return { ...settings };
     },
 

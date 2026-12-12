@@ -21,7 +21,7 @@ Cleanly finds caches, temp files and forgotten downloads, shows where your space
 - **Speed** — see which apps start with your computer and switch them off. System-wide items ask for permission, exactly like Task Manager.
 - **Applications** — every installed app with its real icon, size and last use; uninstall with the app's own uninstaller (Windows) or move it to the Trash (macOS).
 - **Protection** — a quick check that the security built into your system (Microsoft Defender and firewall, or Gatekeeper, XProtect and SIP) is switched on and up to date. Cleanly does not replace your antivirus.
-- **Assistant** — ask Claude or ChatGPT *"what can I safely delete?"* using your own API key.
+- **Assistant** — ask Claude, ChatGPT, or DeepSeek *"what can I safely delete?"* using your own API key.
 
 ## Safety model
 

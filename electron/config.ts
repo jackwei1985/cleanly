@@ -8,3 +8,4 @@ export const FEEDBACK_EMAIL: string = 'contact@beyond-media.ai';
 
 export const CLAUDE_MODEL = 'claude-opus-5-5';
 export const OPENAI_MODEL = 'gpt-5';
+export const DEEPSEEK_MODEL = 'deepseek-flash';
